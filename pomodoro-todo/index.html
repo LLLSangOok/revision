@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>포모도로 + 할 일</title>
+<style>
+  :root {
+    --bg: #1a1b26;
+    --card: #22242f;
+    --card-2: #2a2d3d;
+    --text: #e8e9f0;
+    --muted: #8a8da5;
+    --accent: #ff6b6b;
+    --accent-2: #4ecdc4;
+    --border: #34364a;
+    --danger: #ff5555;
+    --success: #51cf66;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+  }
+
+  /* Timer Card */
+  .timer-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+  .mode-tab {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .mode-tab[data-mode="short"].active { background: var(--accent-2); border-color: var(--accent-2); }
+  .mode-tab[data-mode="long"].active { background: #a29bfe; border-color: #a29bfe; }
+
+  .time-display {
+    font-size: 4.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    margin: 12px 0 8px;
+  }
+  .status-label {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-bottom: 24px;
+    min-height: 1.2em;
+  }
+  .progress-ring-wrap { position: relative; display: inline-block; margin-bottom: 8px; }
+  svg.progress-ring { transform: rotate(-90deg); }
+  .progress-ring circle {
+    fill: none;
+    stroke-width: 8;
+  }
+  .progress-ring .bg { stroke: var(--card-2); }
+  .progress-ring .fg {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.3s;
+  }
+  .ring-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .ring-time {
+    font-size: 2.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .ring-status { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 20px;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  button:active { transform: scale(0.96); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    padding: 12px 32px;
+    font-size: 1rem;
+  }
+  .btn-secondary {
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 12px 20px;
+    font-size: 1rem;
+  }
+  .session-count {
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .session-dots { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--card-2); border: 1px solid var(--border); }
+  .dot.filled { background: var(--accent); border-color: var(--accent); }
+
+  /* Todo Card */
+  .todo-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+  }
+  .todo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .todo-header h2 { font-size: 1.05rem; font-weight: 600; }
+  .todo-count { color: var(--muted); font-size: 0.8rem; }
+
+  .todo-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .todo-input-row input {
+    flex: 1;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 0.9rem;
+    outline: none;
+  }
+  .todo-input-row input:focus { border-color: var(--accent); }
+  .todo-input-row button {
+    background: var(--accent-2);
+    color: #1a1b26;
+    padding: 0 18px;
+    font-size: 1.2rem;
+    border-radius: 10px;
+  }
+
+  .todo-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .todo-item.active-task {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .todo-item .check {
+    width: 20px; height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: transparent;
+  }
+  .todo-item.done .check {
+    background: var(--success);
+    border-color: var(--success);
+    color: #fff;
+  }
+  .todo-item .label {
+    flex: 1;
+    font-size: 0.9rem;
+    cursor: pointer;
+    word-break: break-word;
+  }
+  .todo-item.done .label {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .todo-item .pomo-badge {
+    color: var(--muted);
+    font-size: 0.75rem;
+    background: rgba(255,255,255,0.05);
+    padding: 2px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .todo-item .del-btn {
+    background: transparent;
+    color: var(--muted);
+    font-size: 1rem;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .todo-item .del-btn:hover { color: var(--danger); }
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 24px 0;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.3s;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div>
+    <h1>🍅 포모도로 + 할 일</h1>
+    <div class="subtitle">집중하고, 기록하고, 완료하세요</div>
+  </div>
+
+  <div class="timer-card">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="focus">집중 25분</button>
+      <button class="mode-tab" data-mode="short">짧은 휴식 5분</button>
+      <button class="mode-tab" data-mode="long">긴 휴식 15분</button>
+    </div>
+
+    <div class="progress-ring-wrap">
+      <svg class="progress-ring" width="220" height="220">
+        <circle class="bg" cx="110" cy="110" r="100"></circle>
+        <circle class="fg" id="ringFg" cx="110" cy="110" r="100"></circle>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-time" id="timeDisplay">25:00</div>
+        <div class="ring-status" id="statusLabel">집중할 준비 되셨나요?</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="startBtn">시작</button>
+      <button class="btn-secondary" id="resetBtn">초기화</button>
+    </div>
+
+    <div class="session-count">완료한 뽀모도로: <span id="pomoCount">0</span></div>
+    <div class="session-dots" id="sessionDots"></div>
+  </div>
+
+  <div class="todo-card">
+    <div class="todo-header">
+      <h2>할 일 목록</h2>
+      <span class="todo-count" id="todoCount">0개 남음</span>
+    </div>
+    <div class="todo-input-row">
+      <input type="text" id="todoInput" placeholder="할 일을 입력하고 Enter..." maxlength="120">
+      <button id="addBtn">+</button>
+    </div>
+    <ul class="todo-list" id="todoList"></ul>
+    <div class="empty-state" id="emptyState">아직 할 일이 없어요. 하나 추가해보세요!</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<audio id="alarmSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAgLsAAIC7AAABAAgAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<script>
+(function () {
+  const store = (function () {
+    try {
+      localStorage.setItem('__test__', '1');
+      localStorage.removeItem('__test__');
+      return localStorage;
+    } catch (e) {
+      const mem = {};
+      return {
+        getItem: k => (k in mem ? mem[k] : null),
+        setItem: (k, v) => { mem[k] = String(v); },
+      };
+    }
+  })();
+
+  const DURATIONS = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+  const RING_CIRC = 2 * Math.PI * 100;
+
+  const state = {
+    mode: 'focus',
+    remaining: DURATIONS.focus,
+    running: false,
+    intervalId: null,
+    pomoCount: Number(store.getItem('pomo_count') || 0),
+    activeTodoId: store.getItem('active_todo_id') || null,
+  };
+
+  const timeDisplay = document.getElementById('timeDisplay');
+  const statusLabel = document.getElementById('statusLabel');
+  const ringFg = document.getElementById('ringFg');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const pomoCountEl = document.getElementById('pomoCount');
+  const sessionDots = document.getElementById('sessionDots');
+  const modeTabs = document.querySelectorAll('.mode-tab');
+  const toast = document.getElementById('toast');
+  const alarmSound = document.getElementById('alarmSound');
+
+  ringFg.style.strokeDasharray = RING_CIRC;
+  ringFg.style.strokeDashoffset = 0;
+
+  function fmt(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function ringColor() {
+    if (state.mode === 'focus') return '#ff6b6b';
+    if (state.mode === 'short') return '#4ecdc4';
+    return '#a29bfe';
+  }
+
+  function render() {
+    timeDisplay.textContent = fmt(state.remaining);
+    const total = DURATIONS[state.mode];
+    const progress = 1 - state.remaining / total;
+    ringFg.style.strokeDashoffset = RING_CIRC * (1 - progress);
+    ringFg.style.stroke = ringColor();
+    startBtn.textContent = state.running ? '일시정지' : (state.remaining === total ? '시작' : '계속');
+    pomoCountEl.textContent = state.pomoCount;
+
+    if (state.running) {
+      const labels = { focus: '집중 중...', short: '휴식 중...', long: '긴 휴식 중...' };
+      statusLabel.textContent = labels[state.mode];
+    } else if (state.remaining === total) {
+      const labels = { focus: '집중할 준비 되셨나요?', short: '짧게 쉬어볼까요?', long: '푹 쉬세요!' };
+      statusLabel.textContent = labels[state.mode];
+    } else {
+      statusLabel.textContent = '일시정지됨';
+    }
+
+    renderDots();
+    document.title = state.running ? `${fmt(state.remaining)} - 포모도로` : '포모도로 + 할 일';
+  }
+
+  function renderDots() {
+    sessionDots.innerHTML = '';
+    const filledCount = state.pomoCount % 4;
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < filledCount ? ' filled' : '');
+      sessionDots.appendChild(d);
+    }
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  function playAlarm() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const now = ctx.currentTime;
+      [0, 0.3, 0.6].forEach((offset, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = i % 2 === 0 ? 880 : 660;
+        gain.gain.setValueAtTime(0.15, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.25);
+      });
+    } catch (e) {}
+  }
+
+  function switchMode(mode, resetTime = true) {
+    state.mode = mode;
+    if (resetTime) state.remaining = DURATIONS[mode];
+    modeTabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+    render();
+  }
+
+  function tick() {
+    state.remaining--;
+    if (state.remaining <= 0) {
+      clearInterval(state.intervalId);
+      state.running = false;
+      playAlarm();
+
+      if (state.mode === 'focus') {
+        state.pomoCount++;
+        store.setItem('pomo_count', state.pomoCount);
+        if (state.activeTodoId) incrementTodoPomo(state.activeTodoId);
+        const nextMode = state.pomoCount % 4 === 0 ? 'long' : 'short';
+        showToast('🎉 집중 완료! 휴식 시간이에요.');
+        switchMode(nextMode);
+      } else {
+        showToast('휴식 끝! 다시 집중해볼까요?');
+        switchMode('focus');
+      }
+      return;
+    }
+    render();
+  }
+
+  function startPause() {
+    if (state.running) {
+      state.running = false;
+      clearInterval(state.intervalId);
+      render();
+    } else {
+      state.running = true;
+      state.intervalId = setInterval(tick, 1000);
+      render();
+    }
+  }
+
+  function reset() {
+    state.running = false;
+    clearInterval(state.intervalId);
+    state.remaining = DURATIONS[state.mode];
+    render();
+  }
+
+  startBtn.addEventListener('click', startPause);
+  resetBtn.addEventListener('click', reset);
+  modeTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      state.running = false;
+      clearInterval(state.intervalId);
+      switchMode(tab.dataset.mode);
+    });
+  });
+
+  // ---- Todos ----
+  let todos = JSON.parse(store.getItem('todos') || '[]');
+  const todoList = document.getElementById('todoList');
+  const todoInput = document.getElementById('todoInput');
+  const addBtn = document.getElementById('addBtn');
+  const todoCount = document.getElementById('todoCount');
+  const emptyState = document.getElementById('emptyState');
+
+  function saveTodos() {
+    store.setItem('todos', JSON.stringify(todos));
+  }
+
+  function incrementTodoPomo(id) {
+    const t = todos.find(t => t.id === id);
+    if (t) { t.pomos = (t.pomos || 0) + 1; saveTodos(); renderTodos(); }
+  }
+
+  function renderTodos() {
+    todoList.innerHTML = '';
+    const remaining = todos.filter(t => !t.done).length;
+    todoCount.textContent = `${remaining}개 남음`;
+    emptyState.style.display = todos.length === 0 ? 'block' : 'none';
+
+    todos.forEach(t => {
+      const li = document.createElement('li');
+      li.className = 'todo-item' + (t.done ? ' done' : '') + (t.id === state.activeTodoId ? ' active-task' : '');
+
+      const check = document.createElement('div');
+      check.className = 'check';
+      check.textContent = '✓';
+      check.addEventListener('click', () => {
+        t.done = !t.done;
+        saveTodos();
+        renderTodos();
+      });
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = t.text;
+      label.title = '클릭하여 현재 집중 작업으로 지정';
+      label.addEventListener('click', () => {
+        state.activeTodoId = state.activeTodoId === t.id ? null : t.id;
+        store.setItem('active_todo_id', state.activeTodoId || '');
+        renderTodos();
+      });
+
+      const badge = document.createElement('span');
+      badge.className = 'pomo-badge';
+      badge.textContent = `🍅${t.pomos || 0}`;
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => {
+        todos = todos.filter(x => x.id !== t.id);
+        if (state.activeTodoId === t.id) {
+          state.activeTodoId = null;
+          store.setItem('active_todo_id', '');
+        }
+        saveTodos();
+        renderTodos();
+      });
+
+      li.appendChild(check);
+      li.appendChild(label);
+      li.appendChild(badge);
+      li.appendChild(delBtn);
+      todoList.appendChild(li);
+    });
+  }
+
+  function addTodo() {
+    const text = todoInput.value.trim();
+    if (!text) return;
+    todos.push({ id: Date.now().toString(), text, done: false, pomos: 0 });
+    todoInput.value = '';
+    saveTodos();
+    renderTodos();
+  }
+
+  addBtn.addEventListener('click', addTodo);
+  todoInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTodo();
+  });
+
+  // init
+  render();
+  renderTodos();
+})();
+</script>
+</body>
+</html>
